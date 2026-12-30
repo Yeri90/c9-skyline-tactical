@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Run Skyline Local STL_DATA_DIR Server" type="PythonConfigurationType" factoryName="Python">
+    <module name="c9-skyline-tactical" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/skyline_engine.py" />
+    <option name="PARAMETERS" value="--serve --port 8765" />
+    <method v="2" />
+  </configuration>
+</component>
