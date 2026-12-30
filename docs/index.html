@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C9 SKYLINE — VALORANT 3D Utility Ray-Caster, Operator Profiler &amp; Anti-Strat Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: #0b1424;
+      --card: #101c31;
+      --c9-blue: #00aeef;
+      --c9-glow: rgba(0, 174, 239, 0.28);
+      --emerald: #10b981;
+      --crimson: #f43f5e;
+      --amber: #f59e0b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #1e2f4d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 18% 0%, #09203f 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      line-height: 1.45;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 16px 26px;
+      background: rgba(8, 15, 28, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .c9-crest {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #00aeef, #0284c7);
+      display: grid; place-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800; color: #021322; font-size: 1.02rem;
+      box-shadow: 0 0 18px var(--c9-glow);
+    }
+    .brand h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.02em; }
+    .brand .sub { font-size: 0.78rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .source-pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace; font-weight: 700;
+    }
+    .source-pill.sim-mode { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .source-pill.live-grid { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid #10b981; }
+    button, .btn-link {
+      cursor: pointer; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 14px; font-weight: 700; font-size: 0.82rem;
+      background: var(--card); color: var(--text); text-decoration: none;
+      transition: 0.15s;
+    }
+    button.primary { background: var(--c9-blue); color: #031525; border-color: #38bdf8; }
+    button.primary:hover { background: #38bdf8; }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 20px 24px 40px; }
+
+    /* Ingestion & Control Ribbon */
+    .control-bar {
+      display: grid;
+      grid-template-columns: 2.1fr 1fr 1fr 1.2fr 1.1fr 1.6fr;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+      align-items: end;
+    }
+    @media (max-width: 1120px) { .control-bar { grid-template-columns: 1fr 1fr; } }
+    .ctrl label { display: block; font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.04em; }
+    select {
+      width: 100%; background: #07101e; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 0.83rem; font-weight: 600;
+    }
+    .drop-box {
+      border: 1.5px dashed #00aeef;
+      background: rgba(0, 174, 239, 0.07);
+      border-radius: 9px;
+      padding: 8px 12px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 0.77rem;
+      color: #bae6fd;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    .drop-box:hover, .drop-box.dragging { background: rgba(0, 174, 239, 0.2); border-color: #6ee7b7; }
+
+    /* KPI Strip */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: 1fr 1fr; } }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+      padding: 13px 16px;
+    }
+    .kpi .k-lbl { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .kpi .k-val { font-size: 1.35rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; margin-top: 3px; color: #e0f2fe; }
+    .kpi .k-sub { font-size: 0.74rem; color: #64748b; margin-top: 2px; }
+
+    /* Main Split Tactical Studio */
+    .studio-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; margin-bottom: 18px; }
+    @media (max-width: 1080px) { .studio-grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 13px;
+      padding: 16px;
+    }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .panel-head h2 { margin: 0; font-size: 1rem; letter-spacing: 0.01em; }
+    .map-tabs { display: flex; gap: 7px; flex-wrap: wrap; }
+    .map-tab { padding: 6px 12px; font-size: 0.78rem; font-family: 'JetBrains Mono', monospace; }
+    .map-tab.active { background: var(--c9-blue); color: #021322; border-color: #38bdf8; }
+    .layer-toggles { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.79rem; color: #cbd5e1; margin-bottom: 10px; }
+    .layer-toggles label { cursor: pointer; display: flex; align-items: center; gap: 5px; }
+    .canvas-box { position: relative; width: 100%; height: 510px; border-radius: 10px; overflow: hidden; border: 1px solid #1c3152; }
+    canvas#tacticalCanvas { width: 100%; height: 100%; display: block; }
+    .tooltip {
+      position: absolute; display: none; pointer-events: none;
+      background: rgba(6, 12, 24, 0.95); border: 1px solid var(--c9-blue);
+      border-radius: 8px; padding: 8px 11px; font-size: 0.76rem; color: #f8fafc;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6); z-index: 10; max-width: 265px;
+    }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 0.75rem; color: var(--muted); }
+    .cat-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+
+    /* Right Column Clusters & Sniper Profiler */
+    .cluster-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 9px 11px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; margin-bottom: 7px; font-size: 0.82rem;
+    }
+    .zone-sub { font-size: 0.73rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
+    .cluster-metrics { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .sample-pill, .wr-pill {
+      padding: 3px 8px; border-radius: 6px; font-family: 'JetBrains Mono', monospace;
+      font-size: 0.73rem; font-weight: 700;
+    }
+    .sample-pill { background: #091526; color: #93c5fd; border: 1px solid #1e3a8a; }
+    .wr-pill.good { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .wr-pill.warn { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
+    .muted { color: var(--muted); font-size: 0.78rem; }
+
+    .arch-row { display: flex; justify-content: space-between; font-size: 0.78rem; margin-top: 7px; }
+    .bar-track { height: 7px; background: #08111f; border-radius: 99px; overflow: hidden; margin: 4px 0 8px; }
+    .bar-fill { height: 100%; border-radius: 99px; }
+    .bar-fill.crimson { background: #f43f5e; }
+    .bar-fill.sky { background: #00aeef; }
+    .bar-fill.amber { background: #f59e0b; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 10px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #182742; }
+    th { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; }
+    .wp-tag { padding: 2px 7px; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 700; }
+    .wp-tag.operator { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+    .wp-tag.odin { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+
+    /* Coach Anti-Strat & Self-Scouting Playbook Cards */
+    .playbook-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 13px; }
+    @media (max-width: 960px) { .playbook-grid { grid-template-columns: 1fr; } }
+    .playbook-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-left: 4px solid var(--emerald); border-radius: 11px; padding: 14px 16px;
+    }
+    .playbook-card.self-scout { border-left-color: var(--c9-blue); }
+    .pb-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .pb-badge { padding: 3px 9px; border-radius: 99px; font-size: 0.7rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+    .pb-badge.opp { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .pb-badge.c9 { background: rgba(0, 174, 239, 0.2); color: #7dd3fc; }
+    .pb-meta { font-size: 0.74rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .playbook-card h4 { margin: 4px 0 6px; font-size: 0.95rem; }
+    .pb-ev { margin: 0 0 9px; font-size: 0.81rem; color: #cbd5e1; }
+    .pb-rx {
+      background: rgba(5, 12, 24, 0.75); border: 1px solid #1e3354;
+      border-radius: 8px; padding: 9px 11px; font-size: 0.8rem; color: #e0f2fe;
+    }
+    .empty-note { color: var(--muted); font-size: 0.8rem; padding: 10px 0; }
+    footer {
+      margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      font-size: 0.76rem; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="c9-crest">C9</div>
+      <div>
+        <h1>C9 SKYLINE // Tactical Utility Ray-Caster &amp; Operator Profiler</h1>
+        <div class="sub">Sky's The Limit 2026 (Cloud9 x JetBrains · Category 1 VAL/GC) · Built with JetBrains PyCharm &amp; Junie CLI</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="dataSourceBadge" class="source-pill sim-mode">LOADING TACTICAL ENGINE...</span>
+      <button class="primary" id="btnExportBrief">⬇ Export Coach Briefing (.MD)</button>
+      <a class="btn-link" href="https://github.com/Yeri90/c9-skyline-tactical" target="_blank" rel="noopener">GitHub &amp; AI Showcase</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="control-bar">
+      <div class="ctrl">
+        <label>Match Feed / Scrim Pack</label>
+        <select id="seriesSelect"></select>
+      </div>
+      <div class="ctrl">
+        <label>Scouting Lens</label>
+        <select id="teamFilter">
+          <option value="all">Both Teams (Full Match)</option>
+          <option value="opp">Opponent Anti-Strat Focus</option>
+          <option value="c9">Cloud9 Self-Scouting Audit</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label>Half / Side</label>
+        <select id="sideFilter">
+          <option value="all">Attack &amp; Defense</option>
+          <option value="defender">Defense Setups Only</option>
+          <option value="attacker">Attack Executes Only</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label>Utility Priority Filter</label>
+        <select id="catFilter">
+          <option value="placeable">★ Priority 1: Placeable Sentinel Traps</option>
+          <option value="all">All Utility Categories + Snipers</option>
+          <option value="recon">Priority 2: Recon &amp; Info</option>
+          <option value="smoke">Priority 3: Smokes &amp; Walls</option>
+          <option value="stall">Priority 4: Mollies &amp; Stall</option>
+          <option value="flash">Priority 5: Flashes &amp; Stuns</option>
+          <option value="snipers_only">Operator &amp; Odin Sightlines Only</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label>Round Timing Window</label>
+        <select id="phaseFilter">
+          <option value="all">All Phases (Setup → Post-Plant)</option>
+          <option value="pre_barrier_setup">Pre-Barrier Setup (&lt; 0s)</option>
+          <option value="early_exec_0_15s">Opening Window (0–15s)</option>
+          <option value="mid_round_15_45s">Mid-Round (15–45s)</option>
+          <option value="late_postplant_45s+">Late / Post-Plant (45s+)</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label>Load Official GRID `.jsonl.zst` (Local RAM)</label>
+        <div id="dropZone" class="drop-box">
+          📂 Drop `events_*_grid.jsonl.zst` + `{id}.jsonl.zst` (0-Upload)
+        </div>
+        <input id="zstFileInput" type="file" multiple accept=".zst,.jsonl" style="display:none" />
+      </div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="k-lbl">Total Ability Events</div>
+        <div class="k-val" id="kpiTotalCasts">0</div>
+        <div class="k-sub">Filtered valid GRID feed session (`!`-rollback safe)</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">Placeable Sentinel Setups</div>
+        <div class="k-val" id="kpiSentinelCasts" style="color:#6ee7b7">0</div>
+        <div class="k-sub">Cypher · Killjoy · Vyse · Chamber · Deadlock</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">5Hz 3D Aim-Ray Reconstructions</div>
+        <div class="k-val" id="kpi3dJoin" style="color:#38bdf8">0%</div>
+        <div class="k-sub">`gap_exceeded` ghost-frame protected</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">Operator &amp; Odin Profile</div>
+        <div class="k-val" id="kpiSniperStats" style="color:#fda4af">0</div>
+        <div class="k-sub">Economy triggers, rifle handoffs &amp; lethal vectors</div>
+      </div>
+    </section>
+
+    <section class="studio-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>3D Utility Landing Reconstruction &amp; Lethal Sightline Canvas</h2>
+          <div id="mapTabs" class="map-tabs"></div>
+        </div>
+        <div class="layer-toggles">
+          <label><input type="checkbox" id="chkHeatmap" checked /> Gaussian Landing Heatmap</label>
+          <label><input type="checkbox" id="chkAimRays" checked /> 3D Caster → Landing Aim-Rays</label>
+          <label><input type="checkbox" id="chkSightlines" checked /> Operator / Odin Sightline Lasers</label>
+        </div>
+        <div class="canvas-box">
+          <canvas id="tacticalCanvas"></canvas>
+          <div id="canvasTooltip" class="tooltip"></div>
+        </div>
+        <div class="legend">
+          <span><i class="cat-dot" style="background:#10b981"></i>Placeable Sentinel ◆</span>
+          <span><i class="cat-dot" style="background:#38bdf8"></i>Recon</span>
+          <span><i class="cat-dot" style="background:#a78bfa"></i>Smokes</span>
+          <span><i class="cat-dot" style="background:#fb923c"></i>Stall / Molly</span>
+          <span><i class="cat-dot" style="background:#facc15"></i>Flash / Stun</span>
+          <span><i class="cat-dot" style="background:#f43f5e"></i>Operator Laser (&lt;10.5s Early-Peek)</span>
+          <span><i class="cat-dot" style="background:#f59e0b"></i>Odin Wallbang Vector</span>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>High-Frequency Placement Hotspots (Sample-Size Ranked)</h2>
+          </div>
+          <div id="utilityClusterList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Operator &amp; Odin Economy, Handoff &amp; Timing Profiler</h2>
+          </div>
+          <div id="archBars"></div>
+          <table>
+            <thead>
+              <tr>
+                <th>Player (Team)</th>
+                <th>Weapon</th>
+                <th>Sample</th>
+                <th>Min Team Buy</th>
+                <th>Handoffs</th>
+                <th>Round WR</th>
+              </tr>
+            </thead>
+            <tbody id="sniperTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Evidence-Backed Coach Anti-Strat &amp; Cloud9 Self-Scouting Playbook</h2>
+        <span class="muted">Deterministic statistical rules · Every prescription backed by sample size (n) &amp; winrate impact</span>
+      </div>
+      <div id="playbookGrid" class="playbook-grid"></div>
+    </section>
+
+    <footer>
+      <div>C9 SKYLINE — Open-Source MIT Codebase · Zero proprietary GRID data bundled or transmitted (`STL_DATA_DIR` &amp; client-side RAM `.zst` streaming).</div>
+      <div>Engineered with JetBrains PyCharm &amp; JetBrains Junie CLI (`4327.12`) for Sky's The Limit 2026.</div>
+    </footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js"></script>
+  <script src="synthetic_scrim_pack.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
