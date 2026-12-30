@@ -1,0 +1,35 @@
+# =====================================================================
+# Sky's The Limit 2026 (Cloud9 x JetBrains) — STRICT GRID DATA GUARD
+# Proprietary hackathon data & derived extracts MUST NEVER be committed.
+# =====================================================================
+stl-hackathon-2026-grid-starter/
+meta/
+val/
+lol/
+val-ability-supplements/
+derived_cache/
+local_data/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.sqlite3
+*.duckdb
+*series.csv
+*rosters.csv
+*games.csv
+*players.csv
+*teams.csv
+*tournaments.csv
+*characters.csv
+
+# Python / OS / Node artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+.DS_Store
+Thumbs.db
+.env
+*.mp4
